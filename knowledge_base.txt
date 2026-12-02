@@ -1,0 +1,3 @@
+# CASI REALI RISOLTI (Aggiorna questo file con i migliori esiti raccolti dai clienti)
+- PA66 GF30 | Ritiro su nervatura: Ridotto spessore nervatura al 50% parete base e aumentato mantenimento +80 bar per 4s.
+- PP | Bava su piano di divisione: Ridotta velocita ultimo 15% corsa di riempimento e anticipata commutazione V/P di 2 mm.
