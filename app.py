@@ -122,7 +122,9 @@ with st.sidebar:
 
 c1, c2 = st.columns([1, 1.2])
 with c1:
-    up = st.file_uploader(L['up'], type=['jpg','jpeg','png','webp','heic'])
+    up_gal = st.file_uploader(L['up'], type=['jpg','jpeg','png','webp','heic'])
+    up_cam = st.camera_input('Scatta foto diretta / Take live photo')
+    up = up_cam or up_gal
     up_sp = st.file_uploader(L['up_sp'], type=['pdf','xlsx','csv','jpg','jpeg','png'])
     um = st.file_uploader(L['um'], type=['pdf','pptx','jpg','jpeg','png'])
     ds = st.text_area(L['nt'])
