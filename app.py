@@ -81,12 +81,15 @@ def run_diag(ib, mt, ak, d, inf, spt, spi, spm, mft, mfi, mfm, lg):
     cts = [f'{pr}\nSolvedCasesHistory:{kb}\nNotes:{d}\nQuickParams:{inf}\nSetupSheet:{spt}\nMoldflow:{mft}', types.Part.from_bytes(data=ib, mime_type=mt)]
     if spi: cts.append(types.Part.from_bytes(data=spi, mime_type=spm))
     if mfi: cts.append(types.Part.from_bytes(data=mfi, mime_type=mfm))
-    for m in ['gemini-3.8-flash','gemini-3.7-flash','gemini-3.6-flash','gemini-3.5-flash']:
+    import time
+    models = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-flash-lite-latest']
+    for idx, m in enumerate(models):
         try:
             res = cl.models.generate_content(model=m, contents=cts, config=types.GenerateContentConfig(response_mime_type='application/json'))
             break
         except Exception as ex:
-            if m=='gemini-3.5-flash': raise ex
+            if idx == len(models)-1: raise RuntimeError('Server diagnostici momentaneamente saturi, riprova tra 5 secondi / Servers busy, retry in 5s.')
+            time.sleep(1)
     return json.loads(res.text)
 
 def ct(t): return str(t).encode('latin-1','replace').decode('latin-1')
