@@ -48,6 +48,13 @@ for k, v in [('is_pro',False),('exp_date',''),('free_used',False),('lang','IT'),
 _, cl = st.columns([4, 1])
 with cl: st.session_state.lang = st.selectbox('Lingua / Language', ['IT', 'EN'], index=0 if st.session_state.lang=='IT' else 1)
 L = T[st.session_state.lang]
+def optimize_img(raw_bytes):
+    im = Image.open(io.BytesIO(raw_bytes)).convert('RGB')
+    im.thumbnail((1600, 1600))
+    buf = io.BytesIO()
+    im.save(buf, format='JPEG', quality=82, optimize=True)
+    return buf.getvalue(), 'image/jpeg'
+
 KEYS = list(DEFECTS.keys())
 def parse_doc(u, label):
     if not u: return '', None, None
@@ -115,7 +122,7 @@ with st.sidebar:
 
 c1, c2 = st.columns([1, 1.2])
 with c1:
-    up = st.file_uploader(L['up'], type=['jpg','jpeg','png'])
+    up = st.file_uploader(L['up'], type=['jpg','jpeg','png','webp','heic'])
     up_sp = st.file_uploader(L['up_sp'], type=['pdf','xlsx','csv','jpg','jpeg','png'])
     um = st.file_uploader(L['um'], type=['pdf','pptx','jpg','jpeg','png'])
     ds = st.text_area(L['nt'])
@@ -130,8 +137,8 @@ with c2:
         else:
             with st.spinner(L['sp']):
                 try:
-                    rw = up.getvalue(); spt, spi, spm = parse_doc(up_sp, 'Setup sheet'); mft, mfi, mfm = parse_doc(um, 'Moldflow')
-                    rs = run_diag(rw, up.type, ak, ds, json.dumps(flds), spt, spi, spm, mft, mfi, mfm, st.session_state.lang)
+                    rw, _ = optimize_img(up.getvalue()); spt, spi, spm = parse_doc(up_sp, 'Setup sheet'); mft, mfi, mfm = parse_doc(um, 'Moldflow')
+                    rs = run_diag(rw, 'image/jpeg', ak, ds, json.dumps(flds), spt, spi, spm, mft, mfi, mfm, st.session_state.lang)
                     if not st.session_state.is_pro: st.session_state.free_used = True
                     st.session_state.last_res = {'rs': rs, 'rw': rw, 'flds': flds, 'ds': ds}
                 except Exception as e: st.error(f'Error: {e}')
