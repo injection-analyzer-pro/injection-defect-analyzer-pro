@@ -1,5 +1,5 @@
 import streamlit as st
-import json, os, io, tempfile, hashlib, datetime, urllib.request
+import json, os, io, tempfile, hashlib, datetime, urllib.request, time
 from fpdf import FPDF
 from PIL import Image
 from google import genai
@@ -8,11 +8,11 @@ from defect_database import DEFECTS
 from diagnostic_engine import build_guidance
 
 st.set_page_config(page_title='Injection Defect Analyzer Pro', layout='wide')
-st.markdown('<style>#MainMenu{visibility:hidden;}footer{visibility:hidden;}.stDeployButton{display:none;}</style>', unsafe_allow_html=True)
+st.markdown('<style>#MainMenu,footer,.stDeployButton,[data-testid="stToolbar"]{display:none!important;} .block-container{padding-top:1.5rem;}</style>', unsafe_allow_html=True)
 
 T = {
- 'IT': {'sub':'Sistema Diagnostico Stampaggio ad Iniezione, Analisi Scheda Parametri & Moldflow','ph':'Parametri Rapidi (opzionali)','f':['Componente / codice','Materiale / grado','Macchina / tonnellaggio','Temperatura fuso (C)','Temperatura stampo (C)','Velocita / profilo iniezione','Pressione mantenimento'],'lic_hdr':'Licenza & Piano Attivo','free_msg':'Piano Gratuito: 1 analisi omaggio disponibile','pro_msg':'Licenza PRO Attiva (Valida fino al: ','lic_mail':'Email o Azienda intestataria','lic_in':'Codice Licenza Univoco','lic_btn':'Attiva Licenza PRO','lic_err':'Codice non valido, intestatario errato o licenza scaduta.','buy_msg':'Hai completato la prova gratuita. Acquista la licenza PRO per analisi illimitate e PDF ufficiali:','buy_btn':'Acquista Licenza PRO (Stripe / PayPal)','up':'1. Carica foto componente difettoso (obbligatorio)','up_sp':'2. Carica Scheda Parametri Pressa (opzionale: PDF, Excel, CSV, foto schermo)','um':'3. Carica report Moldflow (opzionale: PDF, PPTX, foto)','nt':'Note tecniche operatore','rb':'Avvia Analisi Diagnostica Completa','wp':'Carica prima la foto del pezzo.','es':'Motore non configurato.','sp':'Analisi morfologica, verifica scheda parametri e storico casi...','dt':'Difetto Rilevato','cf':'Affidabilita','sp_lbl':'Analisi Scheda Parametri Pressa','mf':'Correlazione Moldflow','ch':'Cause da Verificare','ah':'Azioni Correttive','dl':'Scarica Report PDF Ufficiale','fb_hdr':'Conferma Risoluzione & Miglioramento Sistema (Anonimo)','fb_stat':'Esito prova a bordo pressa','fb_opts':['Difetto risolto con le azioni suggerite','Risolto con modifica diversa','Difetto diverso da quello rilevato'],'fb_txt':'Descrivi brevemente quale parametro ha risolto il problema (es. +50 bar mantenimento):','fb_btn':'Invia Esito Tecnico','fb_ok':'Grazie! Esito tecnico registrato per il perfezionamento del sistema.','pt':'INJECTION DEFECT ANALYZER PRO - REPORT DIAGNOSTICO','psp':'VERIFICA SCHEDA PARAMETRI STAMPAGGIO:','pm':'CORRELAZIONE MOLDFLOW:','pc':'CAUSE DA VERIFICARE:','pa':'AZIONI CORRETTIVE:'},
- 'EN': {'sub':'Injection Molding Diagnostic System, Process Setup Sheet & Moldflow Analysis','ph':'Quick Parameters (optional)','f':['Part name / code','Material / grade','Machine / tonnage','Melt temp (C)','Mold temp (C)','Injection speed','Packing pressure'],'lic_hdr':'License & Active Plan','free_msg':'Free Trial: 1 complimentary analysis available','pro_msg':'PRO License Active (Valid until: ','lic_mail':'Registered Email or Company','lic_in':'Unique License Code','lic_btn':'Activate PRO License','lic_err':'Invalid code, wrong holder or expired license.','buy_msg':'Free trial completed. Purchase PRO License for unlimited analyses and official PDFs:','buy_btn':'Buy PRO License (Stripe / PayPal)','up':'1. Upload molded part photo (required)','up_sp':'2. Upload Press Setup Sheet (optional: PDF, Excel, CSV, screen photo)','um':'3. Upload Moldflow report (optional: PDF, PPTX, photo)','nt':'Operator technical notes','rb':'Run Full Diagnostic Analysis','wp':'Upload a part photo first.','es':'Engine not configured.','sp':'Morphological analysis, setup sheet audit and historical cross-check...','dt':'Detected Defect','cf':'Reliability','sp_lbl':'Press Setup Sheet Audit','mf':'Moldflow Correlation','ch':'Root Causes','ah':'Corrective Actions','dl':'Download Official PDF Report','fb_hdr':'Resolution Feedback & System Improvement (Anonymous)','fb_stat':'Press-side trial outcome','fb_opts':['Defect solved with suggested actions','Solved with different adjustment','Different defect than detected'],'fb_txt':'Briefly describe which parameter adjustment solved the issue:','fb_btn':'Submit Technical Feedback','fb_ok':'Thank you! Anonymous technical outcome recorded to improve diagnostics.','pt':'INJECTION DEFECT ANALYZER PRO - DIAGNOSTIC REPORT','psp':'MOLDING SETUP SHEET AUDIT:','pm':'MOLDFLOW CORRELATION:','pc':'ROOT CAUSES:','pa':'CORRECTIVE ACTIONS:'}
+ 'IT': {'sub':'Piattaforma Diagnostica per lo Stampaggio ad Iniezione','ph':'Parametri di Processo','f':['Componente / codice','Materiale / grado','Macchina / tonnellaggio','Temperatura fuso (C)','Temperatura stampo (C)','Velocita / profilo iniezione','Pressione mantenimento'],'lic_hdr':'Licenza & Piano Attivo','free_msg':'Prova Gratuita: 1 analisi disponibile','pro_msg':'Licenza PRO Attiva (Scadenza: ','lic_mail':'Email o Azienda intestataria','lic_in':'Codice Licenza','lic_btn':'Attiva Licenza','lic_err':'Codice non valido, intestatario errato o scaduto.','buy_msg':'Prova gratuita completata. Sblocca analisi illimitate e report PDF ufficiali:','buy_btn':'Acquista Licenza PRO','up':'Carica foto componente (obbligatorio)','cam':'Oppure scatta foto diretta','up_sp':'Scheda Parametri Pressa (opzionale: PDF, Excel, CSV, foto)','um':'Report Moldflow (opzionale: PDF, PPTX, foto)','nt':'Note tecniche operatore','rb':'Avvia Analisi Diagnostica','wp':'Carica o scatta prima una foto del componente.','es':'Motore diagnostico non configurato.','sp':'Analisi morfologica e incrocio parametri in corso...','tab1':'1. Diagnosi','tab2':'2. Azioni Correttive','tab3':'3. Report PDF','dt':'Difetto Rilevato','cf':'Affidabilita','sp_lbl':'Verifica Scheda Parametri','mf':'Correlazione Moldflow','ch':'Cause Probabili','ah':'Interventi Consigliati a Bordo Pressa','dl':'Scarica Report PDF Ufficiale','fb_hdr':'Registra Esito Prova (Anonimo)','fb_stat':'Risultato intervento','fb_opts':['Difetto risolto con le azioni suggerite','Risolto con modifica diversa','Difetto diverso da quello rilevato'],'fb_txt':'Parametro modificato per risolvere (opzionale):','fb_btn':'Salva Esito','fb_ok':'Esito registrato nello storico tecnico.','pt':'INJECTION DEFECT ANALYZER PRO - REPORT DIAGNOSTICO','psp':'VERIFICA SCHEDA PARAMETRI:','pm':'CORRELAZIONE MOLDFLOW:','pc':'CAUSE PROBABILI:','pa':'AZIONI CORRETTIVE:'},
+ 'EN': {'sub':'Injection Molding Diagnostic Platform','ph':'Process Parameters','f':['Part name / code','Material / grade','Machine / tonnage','Melt temp (C)','Mold temp (C)','Injection speed','Packing pressure'],'lic_hdr':'License & Active Plan','free_msg':'Free Trial: 1 analysis available','pro_msg':'PRO License Active (Expires: ','lic_mail':'Registered Email or Company','lic_in':'License Code','lic_btn':'Activate License','lic_err':'Invalid code, wrong holder or expired.','buy_msg':'Free trial completed. Unlock unlimited analyses and official PDF reports:','buy_btn':'Buy PRO License','up':'Upload part photo (required)','cam':'Or take a live photo','up_sp':'Press Setup Sheet (optional: PDF, Excel, CSV, photo)','um':'Moldflow Report (optional: PDF, PPTX, photo)','nt':'Operator technical notes','rb':'Run Diagnostic Analysis','wp':'Please upload or take a part photo first.','es':'Diagnostic engine not configured.','sp':'Morphological analysis and process cross-check in progress...','tab1':'1. Diagnosis','tab2':'2. Corrective Actions','tab3':'3. PDF Report','dt':'Detected Defect','cf':'Reliability','sp_lbl':'Setup Sheet Audit','mf':'Moldflow Correlation','ch':'Probable Root Causes','ah':'Recommended Press-Side Actions','dl':'Download Official PDF Report','fb_hdr':'Log Trial Outcome (Anonymous)','fb_stat':'Intervention result','fb_opts':['Defect solved with suggested actions','Solved with different adjustment','Different defect than detected'],'fb_txt':'Parameter adjusted to solve (optional):','fb_btn':'Save Outcome','fb_ok':'Outcome recorded in technical history.','pt':'INJECTION DEFECT ANALYZER PRO - DIAGNOSTIC REPORT','psp':'SETUP SHEET AUDIT:','pm':'MOLDFLOW CORRELATION:','pc':'PROBABLE ROOT CAUSES:','pa':'CORRECTIVE ACTIONS:'}
 }
 MASTER_SECRET = os.environ.get('IDA_LICENSE_SECRET') or st.secrets.get('IDA_LICENSE_SECRET', 'IDA_MASTER_KEY_2026_9981')
 PAY_URL = os.environ.get('IDA_PAYMENT_URL') or st.secrets.get('IDA_PAYMENT_URL', 'https://stripe.com')
@@ -30,9 +30,15 @@ def verify_license(holder, code):
     except Exception: pass
     return False, ''
 
+def optimize_img(raw_bytes):
+    im = Image.open(io.BytesIO(raw_bytes)).convert('RGB')
+    im.thumbnail((1600, 1600))
+    buf = io.BytesIO()
+    im.save(buf, format='JPEG', quality=82, optimize=True)
+    return buf.getvalue(), 'image/jpeg'
+
 def load_kb():
-    if os.path.exists('knowledge_base.txt'):
-        return open('knowledge_base.txt', encoding='utf-8', errors='replace').read()[:4000]
+    if os.path.exists('knowledge_base.txt'): return open('knowledge_base.txt', encoding='utf-8', errors='replace').read()[:4000]
     return ''
 
 def send_feedback(payload):
@@ -45,16 +51,13 @@ def send_feedback(payload):
 for k, v in [('is_pro',False),('exp_date',''),('free_used',False),('lang','IT'),('last_res',None)]:
     if k not in st.session_state: st.session_state[k] = v
 
-_, cl = st.columns([4, 1])
-with cl: st.session_state.lang = st.selectbox('Lingua / Language', ['IT', 'EN'], index=0 if st.session_state.lang=='IT' else 1)
+c_hdr, c_lang = st.columns([4, 1])
+with c_hdr:
+    st.title('Injection Defect Analyzer Pro')
+    st.caption(T[st.session_state.lang]['sub'])
+with c_lang:
+    st.session_state.lang = st.selectbox('Lingua / Language', ['IT', 'EN'], index=0 if st.session_state.lang=='IT' else 1)
 L = T[st.session_state.lang]
-def optimize_img(raw_bytes):
-    im = Image.open(io.BytesIO(raw_bytes)).convert('RGB')
-    im.thumbnail((1600, 1600))
-    buf = io.BytesIO()
-    im.save(buf, format='JPEG', quality=82, optimize=True)
-    return buf.getvalue(), 'image/jpeg'
-
 KEYS = list(DEFECTS.keys())
 def parse_doc(u, label):
     if not u: return '', None, None
@@ -71,27 +74,26 @@ def parse_doc(u, label):
         rows = [' | '.join(str(v) for v in row if v is not None) for sh in wb.worksheets[:4] for row in sh.iter_rows(values_only=True) if any(v is not None for v in row)]
         return '\n'.join(rows)[:6000], None, None
     if n.endswith('.csv'): return r.decode('utf-8', errors='replace')[:6000], None, None
-    return f'{label} image attached.', r, u.type
+    opt, m = optimize_img(r)
+    return f'{label} image attached.', opt, m
 
 def run_diag(ib, mt, ak, d, inf, spt, spi, spm, mft, mfi, mfm, lg):
     ln = 'ITALIANO' if lg=='IT' else 'ENGLISH'
     kb = load_kb()
-    pr = f'Senior injection molding process engineer. Analyze molded part photo, press setup sheet (if present), Moldflow report (if present), and historical solved cases. Reply ONLY valid JSON with exact keys: label (one of {KEYS}), defect_display (name in {ln}), confidence (0-1), visual_evidence (list in {ln}), setup_audit (string in {ln} or empty), moldflow_correlation (string in {ln} or empty), causes_loc (5 items in {ln}), actions_loc (5 concrete parameter adjustments in {ln}), warning_loc (string in {ln}).'
+    pr = f'Senior injection molding process engineer. Write clear, natural, non-repetitive technical {ln}. Analyze molded part photo, press setup sheet (ONLY if provided), Moldflow report (ONLY if provided), and historical solved cases. Reply ONLY valid JSON with exact keys: label (one of {KEYS}), defect_display (name in {ln}), confidence (0-1), visual_evidence (3 concise technical bullets in {ln}), setup_audit (concise evaluation in {ln} ONLY if setup sheet is provided, otherwise empty string ""), moldflow_correlation (concise correlation in {ln} ONLY if Moldflow is provided, otherwise empty string ""), causes_loc (5 items in {ln}), actions_loc (5 concrete parameter adjustments in {ln}), warning_loc (concise caution note in {ln}).'
     cl = genai.Client(api_key=ak.strip())
-    cts = [f'{pr}\nSolvedCasesHistory:{kb}\nNotes:{d}\nQuickParams:{inf}\nSetupSheet:{spt}\nMoldflow:{mft}', types.Part.from_bytes(data=ib, mime_type=mt)]
+    cts = [f'{pr}\nSolvedCases:{kb}\nNotes:{d}\nQuickParams:{inf}\nSetupSheet:{spt}\nMoldflow:{mft}', types.Part.from_bytes(data=ib, mime_type=mt)]
     if spi: cts.append(types.Part.from_bytes(data=spi, mime_type=spm))
     if mfi: cts.append(types.Part.from_bytes(data=mfi, mime_type=mfm))
-    import time
     models = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-flash-lite-latest']
     for idx, m in enumerate(models):
         try:
             res = cl.models.generate_content(model=m, contents=cts, config=types.GenerateContentConfig(response_mime_type='application/json'))
             break
-        except Exception as ex:
-            if idx == len(models)-1: raise RuntimeError('Server diagnostici momentaneamente saturi, riprova tra 5 secondi / Servers busy, retry in 5s.')
+        except Exception:
+            if idx == len(models)-1: raise RuntimeError('Server occupati, riprova tra 5 secondi / Servers busy, retry in 5s.')
             time.sleep(1)
     return json.loads(res.text)
-
 def ct(t): return str(t).encode('latin-1','replace').decode('latin-1')
 def mk_pdf(df, cf, spc, mc, cs, ac, ib, L):
     p = FPDF(); p.add_page(); p.set_font('Helvetica','B',14); p.set_x(10); p.cell(190,10,ct(L['pt']),ln=True)
@@ -109,7 +111,6 @@ def mk_pdf(df, cf, spc, mc, cs, ac, ib, L):
     for i,a in enumerate(ac,1): p.set_x(10); p.multi_cell(190,5,ct(f'{i}. {a}'))
     return bytes(p.output())
 
-st.title('Injection Defect Analyzer Pro'); st.caption(L['sub'])
 with st.sidebar:
     st.header(L['lic_hdr'])
     if st.session_state.is_pro: st.success(f"{L['pro_msg']}{st.session_state.exp_date})")
@@ -122,16 +123,17 @@ with st.sidebar:
             if ok: st.session_state.is_pro = True; st.session_state.exp_date = exp; st.rerun()
             else: st.error(L['lic_err'])
     st.divider(); st.header(L['ph']); flds = {k: st.text_input(k) for k in L['f']}
-
-c1, c2 = st.columns([1, 1.2])
+c1, c2 = st.columns([1, 1.3], gap='large')
 with c1:
     up_gal = st.file_uploader(L['up'], type=['jpg','jpeg','png','webp','heic'])
-    up_cam = st.camera_input('Scatta foto diretta / Take live photo')
+    with st.expander(L['cam']): up_cam = st.camera_input(L['cam'], label_visibility='collapsed')
     up = up_cam or up_gal
-    up_sp = st.file_uploader(L['up_sp'], type=['pdf','xlsx','csv','jpg','jpeg','png'])
-    um = st.file_uploader(L['um'], type=['pdf','pptx','jpg','jpeg','png'])
-    ds = st.text_area(L['nt'])
     if up: st.image(up, use_container_width=True)
+    with st.expander('Dati Aggiuntivi / Additional Files (Setup Sheet, Moldflow, Notes)'):
+        up_sp = st.file_uploader(L['up_sp'], type=['pdf','xlsx','csv','jpg','jpeg','png'])
+        um = st.file_uploader(L['um'], type=['pdf','pptx','jpg','jpeg','png'])
+        ds = st.text_area(L['nt'])
+
 with c2:
     if not st.session_state.is_pro and st.session_state.free_used and not st.session_state.last_res:
         st.error(L['buy_msg']); st.link_button(L['buy_btn'], PAY_URL, type='primary', use_container_width=True)
@@ -142,10 +144,10 @@ with c2:
         else:
             with st.spinner(L['sp']):
                 try:
-                    rw, _ = optimize_img(up.getvalue()); spt, spi, spm = parse_doc(up_sp, 'Setup sheet'); mft, mfi, mfm = parse_doc(um, 'Moldflow')
+                    rw, _ = optimize_img(up.getvalue()); spt, spi, spm = parse_doc(up_sp, 'Setup'); mft, mfi, mfm = parse_doc(um, 'Moldflow')
                     rs = run_diag(rw, 'image/jpeg', ak, ds, json.dumps(flds), spt, spi, spm, mft, mfi, mfm, st.session_state.lang)
                     if not st.session_state.is_pro: st.session_state.free_used = True
-                    st.session_state.last_res = {'rs': rs, 'rw': rw, 'flds': flds, 'ds': ds}
+                    st.session_state.last_res = {'rs': rs, 'rw': rw, 'flds': flds, 'ds': ds, 'has_sp': bool(up_sp), 'has_mf': bool(um)}
                 except Exception as e: st.error(f'Error: {e}')
     if st.session_state.last_res:
         lr = st.session_state.last_res; rs, rw = lr['rs'], lr['rw']
@@ -154,17 +156,25 @@ with c2:
         cs = g['causes_to_check'] if st.session_state.lang=='IT' else rs.get('causes_loc', g['causes_to_check'])
         ac = g['recommended_tests'] if st.session_state.lang=='IT' else rs.get('actions_loc', g['recommended_tests'])
         wn = g['warning'] if st.session_state.lang=='IT' else rs.get('warning_loc', g['warning'])
-        st.success(f"### {L['dt']}: {dsh} ({L['cf']}: {cf}%)")
-        for ev in rs.get('visual_evidence', []): st.write(f'- {ev}')
-        if rs.get('setup_audit'): st.warning(f"**{L['sp_lbl']}:** {rs['setup_audit']}")
-        if rs.get('moldflow_correlation'): st.info(f"**{L['mf']}:** {rs['moldflow_correlation']}")
-        st.divider(); st.markdown(f"#### {L['ch']}")
-        for c in cs: st.write(f'- {c}')
-        st.markdown(f"#### {L['ah']}")
-        for i,a in enumerate(ac,1): st.write(f'**{i}.** {a}')
-        st.warning(wn)
-        st.download_button(L['dl'], data=mk_pdf(dsh, cf, rs.get('setup_audit',''), rs.get('moldflow_correlation',''), cs, ac, rw, L), file_name='report_diagnostico.pdf', mime='application/pdf')
-        with st.expander(L['fb_hdr']):
+        sp_txt = rs.get('setup_audit','') if lr.get('has_sp') else ''
+        mf_txt = rs.get('moldflow_correlation','') if lr.get('has_mf') else ''
+        t1, t2, t3 = st.tabs([L['tab1'], L['tab2'], L['tab3']])
+        with t1:
+            st.success(f"### {L['dt']}: {dsh} ({L['cf']}: {cf}%)")
+            for ev in rs.get('visual_evidence', []): st.write(f'- {ev}')
+            if sp_txt: st.warning(f"**{L['sp_lbl']}:** {sp_txt}")
+            if mf_txt: st.info(f"**{L['mf']}:** {mf_txt}")
+        with t2:
+            st.markdown(f"#### {L['ch']}")
+            for c in cs: st.write(f'- {c}')
+            st.divider()
+            st.markdown(f"#### {L['ah']}")
+            for i,a in enumerate(ac,1): st.write(f'**{i}.** {a}')
+            st.warning(wn)
+        with t3:
+            st.download_button(L['dl'], data=mk_pdf(dsh, cf, sp_txt, mf_txt, cs, ac, rw, L), file_name='report_diagnostico.pdf', mime='application/pdf', type='primary', use_container_width=True)
+            st.divider()
+            st.subheader(L['fb_hdr'])
             fst = st.selectbox(L['fb_stat'], L['fb_opts'])
             ftx = st.text_input(L['fb_txt'])
             if st.button(L['fb_btn']):
