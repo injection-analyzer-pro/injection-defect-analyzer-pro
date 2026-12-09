@@ -1,0 +1,13 @@
+name: Keep App Awake
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wake up app via headless browser
+        run: |
+          npx playwright install chromium
+          node -e "const { chromium } = require('playwright'); (async () => { const b = await chromium.launch(); const p = await b.newPage(); await p.goto('https://injection-defect-analyzer-pro-e27rirunkfeawa6sqxxeaa.streamlit.app/', { waitUntil: 'networkidle', timeout: 60000 }); await p.waitForTimeout(10000); await b.close(); })();"
